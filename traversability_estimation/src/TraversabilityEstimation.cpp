@@ -38,7 +38,7 @@ TraversabilityEstimation::TraversabilityEstimation(rclcpp::Node::SharedPtr& node
   RCLCPP_DEBUG(nodeHandle_->get_logger(), "Traversability estimation node started.");
 
   readParameters();
-  traversabilityMap_.createLayers(useRawMap_);
+  traversabilityMap_.createLayers(elevationMapLayers_);
   submapClient_ = nodeHandle_->create_client<grid_map_msgs::srv::GetGridMap>(submapServiceName_);
 
   if (updateDuration_.nanoseconds() != 0) {
@@ -79,18 +79,6 @@ TraversabilityEstimation::TraversabilityEstimation(rclcpp::Node::SharedPtr& node
     gridMapToInitTraversabilityMapSubscriber_ = nodeHandle_->create_subscription<grid_map_msgs::msg::GridMap>(
         gridMapToInitTraversabilityMapTopic_, 1, std::bind(&TraversabilityEstimation::gridMapToInitTraversabilityMapCallback, this, std::placeholders::_1));
   }
-
-  elevationMapLayers_.push_back("elevation");
-  if (!useRawMap_) {
-    elevationMapLayers_.push_back("upper_bound");
-    elevationMapLayers_.push_back("lower_bound");
-  } else {
-    elevationMapLayers_.push_back("variance");
-    elevationMapLayers_.push_back("horizontal_variance_x");
-    elevationMapLayers_.push_back("horizontal_variance_y");
-    elevationMapLayers_.push_back("horizontal_variance_xy");
-    elevationMapLayers_.push_back("time");
-  }
 }
 
 TraversabilityEstimation::~TraversabilityEstimation() {
@@ -100,6 +88,14 @@ rclcpp::shutdown();
 bool TraversabilityEstimation::readParameters() {
   nodeHandle_->declare_parameter("use_raw_map", true);
   useRawMap_ = nodeHandle_->get_parameter("use_raw_map").as_bool();
+  // Layers requested from the submap service. Each one is serialized by the mapper and
+  // deserialized and copied here every update, so list only what the filters read.
+  const std::vector<std::string> defaultLayers =
+      useRawMap_ ? std::vector<std::string>{"elevation", "variance", "horizontal_variance_x", "horizontal_variance_y",
+                                            "horizontal_variance_xy", "time"}
+                 : std::vector<std::string>{"elevation", "upper_bound", "lower_bound"};
+  nodeHandle_->declare_parameter("elevation_map_layers", defaultLayers);
+  elevationMapLayers_ = nodeHandle_->get_parameter("elevation_map_layers").as_string_array();
   nodeHandle_->declare_parameter("submap_service", "/get_raw_submap");
   submapServiceName_ = nodeHandle_->get_parameter("submap_service").as_string();
   double updateRate;
@@ -467,11 +463,19 @@ bool TraversabilityEstimation::initializeTraversabilityMapFromGridMap(const grid
 }
 
 void TraversabilityEstimation::gridMapToInitTraversabilityMapCallback(const grid_map_msgs::msg::GridMap& message) {
+  // Only needed until the first traversability map exists. Staying subscribed makes the
+  // mapper keep publishing its full raw map (it publishes only with subscribers) just for
+  // this callback to deserialize and drop it.
+  if (traversabilityMap_.traversabilityMapInitialized()) {
+    dropInitSubscription();
+    return;
+  }
   grid_map::GridMap gridMap;
   grid_map::GridMapRosConverter::fromMessage(message, gridMap);
   if (initializeTraversabilityMapFromGridMap(gridMap)) {
     RCLCPP_INFO(nodeHandle_->get_logger(), "[TraversabilityEstimation::gridMapToInitTraversabilityMapCallback]:Traversability Map initialized using received grid map on topic '%s'.",
                 gridMapToInitTraversabilityMapTopic_.c_str());
+    dropInitSubscription();
   }
   // if (!initializeTraversabilityMapFromGridMap(gridMap)) {
   //   RCLCPP_ERROR(nodeHandle_->get_logger(), "[TraversabilityEstimation::gridMapToInitTraversabilityMapCallback]:It was not possible to use received grid map message to initialize traversability map.");
@@ -479,6 +483,14 @@ void TraversabilityEstimation::gridMapToInitTraversabilityMapCallback(const grid
   //   RCLCPP_INFO(nodeHandle_->get_logger(), "[TraversabilityEstimation::gridMapToInitTraversabilityMapCallback]:Traversability Map initialized using received grid map on topic '%s'.",
   //               gridMapToInitTraversabilityMapTopic_.c_str());
   // }
+}
+
+void TraversabilityEstimation::dropInitSubscription() {
+  if (!gridMapToInitTraversabilityMapSubscriber_) return;
+  // Safe inside the subscription's own callback: the executor holds its own reference.
+  gridMapToInitTraversabilityMapSubscriber_.reset();
+  RCLCPP_INFO(nodeHandle_->get_logger(), "Traversability map initialized, unsubscribed from '%s'.",
+              gridMapToInitTraversabilityMapTopic_.c_str());
 }
 
 }  // namespace traversability_estimation

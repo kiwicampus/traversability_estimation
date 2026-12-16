@@ -137,6 +137,11 @@ class TraversabilityEstimation {
    * @param message grid map message to be used to initialize the traversability map.
    */
   void gridMapToInitTraversabilityMapCallback(const grid_map_msgs::msg::GridMap& message);
+
+  /*!
+   * Unsubscribes from the init grid map topic once the traversability map exists.
+   */
+  void dropInitSubscription();
   void handle_response(const rclcpp::Client<grid_map_msgs::srv::GetGridMap>::SharedFuture future);
 
  private:

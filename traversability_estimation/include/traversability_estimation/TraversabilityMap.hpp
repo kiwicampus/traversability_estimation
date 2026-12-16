@@ -163,10 +163,10 @@ class TraversabilityMap {
 
   /*!
    * Create layers of traversabilty map.
-   * @param useRawMap switch between raw and fused map.
+   * @param elevationLayers layers a received elevation map must contain.
    * @return true if layers are creates.
    */
-  bool createLayers(bool useRawMap);
+  bool createLayers(const std::vector<std::string>& elevationLayers);
 
  private:
   /*!

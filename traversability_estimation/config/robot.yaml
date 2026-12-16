@@ -1,6 +1,9 @@
 traversability_estimation:
   ros__parameters:
     use_raw_map: true
+    # Only what the filter chain reads (normals + slope use elevation). Fewer layers =
+    # less serialization in the mapper and fewer copies here at every update.
+    elevation_map_layers: ["elevation"]
     submap_service: "/get_raw_submap"
     map_frame_id: "odom"
     robot_frame_id: "base_link"

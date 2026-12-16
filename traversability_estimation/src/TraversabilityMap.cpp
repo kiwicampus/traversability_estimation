@@ -59,20 +59,10 @@ TraversabilityMap::TraversabilityMap(rclcpp::Node::SharedPtr& nodeHandle)
 
 TraversabilityMap::~TraversabilityMap() { rclcpp::shutdown(); }
 
-bool TraversabilityMap::createLayers(bool useRawMap) {
+bool TraversabilityMap::createLayers(const std::vector<std::string>& elevationLayers) {
   boost::recursive_mutex::scoped_lock scopedLockForElevationMap(elevationMapMutex_);
   RCLCPP_INFO(nodeHandle_->get_logger(), "Creating layers.");
-  elevationMapLayers_.push_back("elevation");
-  if (!useRawMap) {
-    elevationMapLayers_.push_back("upper_bound");
-    elevationMapLayers_.push_back("lower_bound");
-  } else {
-    elevationMapLayers_.push_back("variance");
-    elevationMapLayers_.push_back("horizontal_variance_x");
-    elevationMapLayers_.push_back("horizontal_variance_y");
-    elevationMapLayers_.push_back("horizontal_variance_xy");
-    elevationMapLayers_.push_back("time");
-  }
+  elevationMapLayers_ = elevationLayers;
   scopedLockForElevationMap.unlock();
   // TODO: Adapt map layers to traversability filters.
   boost::recursive_mutex::scoped_lock scopedLockForTraversabilityMap(traversabilityMapMutex_);
