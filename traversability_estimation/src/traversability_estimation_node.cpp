@@ -4,21 +4,23 @@
  *  Created on: Oct 22, 2014
  *      Author: Ralf Kaestner, Peter Fankhauser
  *   Institute: ETH Zurich, Autonomous Systems Lab
- *   
+ *
  *  PORTED TO ROS2 HUMBLE BY : Muhammad Ahmed
  */
 
 #include "rclcpp/rclcpp.hpp"
-#include "traversability_estimation/TraversabilityEstimation.hpp"
+#include "traversability_estimation/TraversabilityEstimationComponent.hpp"
 
 int main(int argc, char** argv) {
   rclcpp::init(argc, argv);
+  {
+    traversability_estimation::TraversabilityEstimationComponent traversabilityEstimation{rclcpp::NodeOptions()};
 
-  auto nodeHandle = std::make_shared<rclcpp::Node>("traversability_estimation");
-  traversability_estimation::TraversabilityEstimation traversabilityEstimation(nodeHandle);
-
-  // Spin
-  rclcpp::spin(nodeHandle);
+    // Spin
+    rclcpp::executors::SingleThreadedExecutor executor;
+    executor.add_node(traversabilityEstimation.get_node_base_interface());
+    executor.spin();
+  }
   rclcpp::shutdown();
 
   return 0;

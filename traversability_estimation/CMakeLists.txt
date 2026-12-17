@@ -11,6 +11,7 @@ find_package(grid_map_core REQUIRED)
 find_package(grid_map_msgs REQUIRED)
 find_package(grid_map_filters REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rclcpp_components REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
@@ -64,10 +65,23 @@ ament_target_dependencies(${PROJECT_NAME}
   # param_io 
 )
 
+## The node as a component, to run in a container with the elevation mapper it reads from
+add_library(${PROJECT_NAME}_component SHARED
+  src/TraversabilityEstimation.cpp
+  src/TraversabilityEstimationComponent.cpp
+)
+target_link_libraries(${PROJECT_NAME}_component
+  ${PROJECT_NAME}
+)
+ament_target_dependencies(${PROJECT_NAME}_component
+  rclcpp
+  rclcpp_components
+)
+rclcpp_components_register_nodes(${PROJECT_NAME}_component "traversability_estimation::TraversabilityEstimationComponent")
+
 ## Declare a cpp executable
 add_executable(${PROJECT_NAME}_node
   src/traversability_estimation_node.cpp
-  src/TraversabilityEstimation.cpp
 )
 
 add_executable(yaml_parsing_test
@@ -81,11 +95,11 @@ install(TARGETS yaml_parsing_test
 )
 
 target_link_libraries(${PROJECT_NAME}_node
-  ${PROJECT_NAME}
+  ${PROJECT_NAME}_component
 )
 
 ## Install targets
-install(TARGETS ${PROJECT_NAME}
+install(TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_component
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin

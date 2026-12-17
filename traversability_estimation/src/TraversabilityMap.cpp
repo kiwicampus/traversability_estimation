@@ -57,7 +57,8 @@ TraversabilityMap::TraversabilityMap(rclcpp::Node::SharedPtr& nodeHandle)
   
 }
 
-TraversabilityMap::~TraversabilityMap() { rclcpp::shutdown(); }
+// No rclcpp::shutdown() here, see ~TraversabilityEstimation().
+TraversabilityMap::~TraversabilityMap() = default;
 
 bool TraversabilityMap::createLayers(const std::vector<std::string>& elevationLayers) {
   boost::recursive_mutex::scoped_lock scopedLockForElevationMap(elevationMapMutex_);

@@ -81,9 +81,9 @@ TraversabilityEstimation::TraversabilityEstimation(rclcpp::Node::SharedPtr& node
   }
 }
 
-TraversabilityEstimation::~TraversabilityEstimation() {
-rclcpp::shutdown(); 
-}
+// No rclcpp::shutdown() here: the context belongs to the process, and in a component container it would stop
+// every other node in it. main() shuts down after spinning.
+TraversabilityEstimation::~TraversabilityEstimation() = default;
 
 bool TraversabilityEstimation::readParameters() {
   nodeHandle_->declare_parameter("use_raw_map", true);
